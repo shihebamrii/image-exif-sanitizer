@@ -1,0 +1,1491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Digital Image EXIF Forensic Sanitizer 🛡️</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Leaflet.js Maps CSS -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+    <style>
+        :root {
+            --bg-color: #08090d;
+            --panel-bg: rgba(14, 16, 27, 0.75);
+            --border-color: rgba(255, 255, 255, 0.08);
+            --border-glow: rgba(127, 90, 240, 0.2);
+            --accent-primary: #7f5af0;
+            --accent-secondary: #00b4d8;
+            --accent-success: #2cb67d;
+            --accent-warning: #ff9f1c;
+            --accent-danger: #ef4565;
+            --text-main: #fffffe;
+            --text-muted: #94a1b2;
+            --glass-shadow: 0 12px 40px 0 rgba(0, 0, 0, 0.6);
+            --neon-shadow: 0 0 15px rgba(127, 90, 240, 0.35);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Outfit', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            background-image: 
+                radial-gradient(circle at 80% 20%, rgba(127, 90, 240, 0.08) 0%, transparent 40%),
+                radial-gradient(circle at 20% 80%, rgba(0, 180, 216, 0.05) 0%, transparent 45%);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            padding: 2rem;
+            overflow-x: hidden;
+        }
+
+        header {
+            max-width: 1400px;
+            width: 100%;
+            margin: 0 auto 2rem auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .logo i {
+            font-size: 2.2rem;
+            background: linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-secondary) 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 2px 8px rgba(127, 90, 240, 0.4));
+        }
+
+        .logo h1 {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1.8rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            background: linear-gradient(135deg, #ffffff 30%, #a29bfe 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .status-badge {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border-color);
+            padding: 0.5rem 1rem;
+            border-radius: 100px;
+            font-size: 0.85rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: var(--text-muted);
+        }
+
+        .status-badge .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: var(--accent-success);
+            box-shadow: 0 0 8px var(--accent-success);
+        }
+
+        /* Main Dashboard Grid */
+        main {
+            max-width: 1400px;
+            width: 100%;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 480px 1fr;
+            gap: 2rem;
+            flex-grow: 1;
+        }
+
+        @media (max-width: 1024px) {
+            main {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .panel-container {
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+        }
+
+        .glass-panel {
+            background: var(--panel-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            box-shadow: var(--glass-shadow);
+            padding: 2rem;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .glass-panel:hover {
+            border-color: var(--border-glow);
+            box-shadow: var(--glass-shadow), 0 0 30px rgba(127, 90, 240, 0.05);
+        }
+
+        .panel-title {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1.25rem;
+            font-weight: 700;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 0.75rem;
+        }
+
+        .panel-title i {
+            color: var(--accent-primary);
+        }
+
+        /* Dropzone Styles */
+        .dropzone {
+            border: 2px dashed rgba(255, 255, 255, 0.15);
+            border-radius: 16px;
+            padding: 3rem 2rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+            background: rgba(255, 255, 255, 0.01);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .dropzone:hover {
+            border-color: var(--accent-primary);
+            background: rgba(127, 90, 240, 0.03);
+        }
+
+        .dropzone i.upload-icon {
+            font-size: 3rem;
+            color: var(--text-muted);
+            transition: transform 0.3s;
+        }
+
+        .dropzone:hover i.upload-icon {
+            color: var(--accent-primary);
+            transform: translateY(-5px);
+        }
+
+        .dropzone input[type="file"] {
+            display: none;
+        }
+
+        .dropzone p {
+            font-size: 0.95rem;
+            color: var(--text-muted);
+        }
+
+        .dropzone strong {
+            color: var(--text-main);
+        }
+
+        /* Scanner Animation */
+        .dropzone.analyzing::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: linear-gradient(90deg, transparent, var(--accent-primary), transparent);
+            box-shadow: 0 0 10px var(--accent-primary);
+            animation: scan 2s linear infinite;
+        }
+
+        @keyframes scan {
+            0% { top: 0%; }
+            50% { top: 100%; }
+            100% { top: 0%; }
+        }
+
+        /* File Card */
+        .file-card {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border-color);
+            padding: 1rem;
+            border-radius: 12px;
+            width: 100%;
+            margin-top: 1rem;
+        }
+
+        .file-card i {
+            font-size: 2rem;
+            color: var(--accent-secondary);
+        }
+
+        .file-info {
+            flex-grow: 1;
+            min-width: 0;
+        }
+
+        .file-name {
+            font-weight: 600;
+            font-size: 0.9rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .file-size {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        /* Sanitization Config Controls */
+        .tab-btn-container {
+            display: flex;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 10px;
+            padding: 0.25rem;
+            margin-bottom: 1.5rem;
+            border: 1px solid var(--border-color);
+        }
+
+        .tab-btn {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            padding: 0.6rem;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.4rem;
+        }
+
+        .tab-btn.active {
+            background: var(--accent-primary);
+            color: white;
+            box-shadow: var(--neon-shadow);
+        }
+
+        .config-section {
+            display: none;
+            flex-direction: column;
+            gap: 1.25rem;
+        }
+
+        .config-section.active {
+            display: flex;
+        }
+
+        /* Switch UI */
+        .toggle-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.75rem 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+        }
+
+        .toggle-label {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+
+        .toggle-title {
+            font-size: 0.95rem;
+            font-weight: 600;
+        }
+
+        .toggle-desc {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 44px;
+            height: 24px;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(255, 255, 255, 0.1);
+            transition: .3s;
+            border-radius: 24px;
+            border: 1px solid var(--border-color);
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 16px;
+            width: 16px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: .3s;
+            border-radius: 50%;
+        }
+
+        input:checked + .slider {
+            background-color: var(--accent-primary);
+        }
+
+        input:checked + .slider:before {
+            transform: translateX(20px);
+        }
+
+        /* Forms */
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.4rem;
+        }
+
+        .form-group label {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        input[type="text"], input[type="datetime-local"], select {
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 0.75rem;
+            color: var(--text-main);
+            outline: none;
+            font-size: 0.95rem;
+            transition: border-color 0.2s;
+        }
+
+        input[type="text"]:focus, input[type="datetime-local"]:focus, select:focus {
+            border-color: var(--accent-primary);
+        }
+
+        .gps-inline {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+        }
+
+        /* Interactive Map sizes */
+        .map-box {
+            height: 220px;
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            margin-top: 0.5rem;
+            z-index: 1;
+        }
+
+        /* Action Buttons */
+        .action-btn {
+            background: linear-gradient(135deg, var(--accent-primary) 0%, #6333ff 100%);
+            border: none;
+            color: white;
+            padding: 1rem;
+            border-radius: 10px;
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            width: 100%;
+            margin-top: 1.5rem;
+            box-shadow: var(--neon-shadow);
+        }
+
+        .action-btn:hover {
+            opacity: 0.95;
+            transform: translateY(-2px);
+        }
+
+        .action-btn:active {
+            transform: translateY(0);
+        }
+
+        .action-btn:disabled {
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-muted);
+            box-shadow: none;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* Threat Report Styles */
+        .threat-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .threat-level-indicator {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem 1rem;
+            border-radius: 100px;
+            font-weight: 700;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+        }
+
+        .threat-level-indicator.safe {
+            background: rgba(44, 182, 125, 0.12);
+            color: var(--accent-success);
+            border: 1px solid rgba(44, 182, 125, 0.25);
+        }
+
+        .threat-level-indicator.medium {
+            background: rgba(255, 159, 28, 0.12);
+            color: var(--accent-warning);
+            border: 1px solid rgba(255, 159, 28, 0.25);
+        }
+
+        .threat-level-indicator.high {
+            background: rgba(239, 69, 101, 0.12);
+            color: var(--accent-danger);
+            border: 1px solid rgba(239, 69, 101, 0.25);
+        }
+
+        /* Metadata Tree explorer */
+        .tree-search-bar {
+            width: 100%;
+            margin-bottom: 1rem;
+        }
+
+        .metadata-groups {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            max-height: 500px;
+            overflow-y: auto;
+            padding-right: 0.5rem;
+        }
+
+        /* Custom scrollbar */
+        .metadata-groups::-webkit-scrollbar, .raw-exif-dump::-webkit-scrollbar {
+            width: 6px;
+        }
+        .metadata-groups::-webkit-scrollbar-thumb, .raw-exif-dump::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+        }
+
+        .meta-category {
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .meta-category-header {
+            background: rgba(255, 255, 255, 0.02);
+            padding: 0.75rem 1rem;
+            font-weight: 600;
+            font-size: 0.9rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .meta-category-header span {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .meta-category-header i.chevron {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            transition: transform 0.2s;
+        }
+
+        .meta-category.open .meta-category-header i.chevron {
+            transform: rotate(180deg);
+        }
+
+        .meta-category-content {
+            display: none;
+            padding: 0.5rem 1rem;
+            background: rgba(0, 0, 0, 0.15);
+            border-top: 1px solid var(--border-color);
+        }
+
+        .meta-category.open .meta-category-content {
+            display: block;
+        }
+
+        .meta-row {
+            display: grid;
+            grid-template-columns: 180px 1fr;
+            padding: 0.5rem 0;
+            font-size: 0.85rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.02);
+        }
+
+        .meta-row:last-child {
+            border-bottom: none;
+        }
+
+        .meta-key {
+            color: var(--text-muted);
+            font-weight: 500;
+            word-break: break-all;
+            padding-right: 0.5rem;
+        }
+
+        .meta-val {
+            color: var(--text-main);
+            word-break: break-all;
+        }
+
+        /* Clean/Compare View Styles */
+        .comparison-layout {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            align-items: center;
+        }
+
+        .compare-stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+            width: 100%;
+        }
+
+        .stat-card {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 1rem;
+            text-align: center;
+        }
+
+        .stat-card label {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+        }
+
+        .stat-card .value {
+            font-size: 1.4rem;
+            font-weight: 700;
+            margin-top: 0.25rem;
+        }
+
+        .stat-card.saved .value {
+            color: var(--accent-success);
+        }
+
+        .diff-list {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 1rem;
+            max-height: 250px;
+            overflow-y: auto;
+        }
+
+        .diff-list h4 {
+            font-size: 0.85rem;
+            margin-bottom: 0.75rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+        }
+
+        .diff-item {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            padding: 0.4rem 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.02);
+        }
+
+        .diff-item:last-child {
+            border-bottom: none;
+        }
+
+        .diff-tag {
+            font-weight: 600;
+        }
+
+        .diff-status {
+            color: var(--accent-danger);
+            display: flex;
+            align-items: center;
+            gap: 0.3rem;
+        }
+
+        .diff-status.changed {
+            color: var(--accent-warning);
+        }
+
+        /* Empty State */
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 6rem 2rem;
+            text-align: center;
+            color: var(--text-muted);
+            gap: 1rem;
+        }
+
+        .empty-state i {
+            font-size: 4rem;
+            color: rgba(255, 255, 255, 0.05);
+        }
+
+        /* Toast Notifications */
+        .toast {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            background: #161a23;
+            border: 1px solid var(--border-color);
+            padding: 1rem 1.5rem;
+            border-radius: 10px;
+            box-shadow: var(--glass-shadow);
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            transform: translateY(150%);
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 9999;
+        }
+
+        .toast.show {
+            transform: translateY(0);
+        }
+
+        .toast.success i { color: var(--accent-success); }
+        .toast.error i { color: var(--accent-danger); }
+        .toast.warning i { color: var(--accent-warning); }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo">
+            <i class="fa-solid fa-shield-halved"></i>
+            <h1>EXIF Forensic Sanitizer</h1>
+        </div>
+        <div class="status-badge">
+            <span class="dot"></span> Zero-Retention Node Active
+        </div>
+    </header>
+
+    <main>
+        <!-- LEFT PANEL: Controls, Upload, Configuration -->
+        <div class="panel-container">
+            <!-- 1. Upload Section -->
+            <div class="glass-panel">
+                <div class="panel-title">
+                    <i class="fa-solid fa-file-image"></i> Image Source
+                </div>
+                
+                <div class="dropzone" id="dropzone" onclick="document.getElementById('file-input').click()">
+                    <i class="fa-solid fa-cloud-arrow-up upload-icon"></i>
+                    <p>Drag and drop image here or <strong>browse</strong></p>
+                    <span style="font-size: 0.75rem; color: var(--text-muted);">Supports JPEG, PNG, WebP, TIFF</span>
+                    <input type="file" id="file-input" accept="image/jpeg, image/png, image/webp, image/tiff">
+                </div>
+
+                <div id="file-card-container" style="display: none;">
+                    <div class="file-card">
+                        <i class="fa-regular fa-image"></i>
+                        <div class="file-info">
+                            <div class="file-name" id="selected-file-name">filename.jpg</div>
+                            <div class="file-size" id="selected-file-size">0.0 MB</div>
+                        </div>
+                        <i class="fa-regular fa-circle-check" style="color: var(--accent-success); font-size: 1.25rem;"></i>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. Sanitization Configuration -->
+            <div class="glass-panel" id="config-panel" style="display: none;">
+                <div class="panel-title">
+                    <i class="fa-solid fa-mask"></i> Sanitization Protocol
+                </div>
+
+                <div class="tab-btn-container">
+                    <button class="tab-btn active" onclick="switchTab('quick')">
+                        <i class="fa-solid fa-bolt"></i> Quick Clean
+                    </button>
+                    <button class="tab-btn" onclick="switchTab('selective')">
+                        <i class="fa-solid fa-sliders"></i> Selective
+                    </button>
+                    <button class="tab-btn" onclick="switchTab('spoof')">
+                        <i class="fa-solid fa-ghost"></i> Decoy Spoof
+                    </button>
+                </div>
+
+                <!-- Tab 1: Quick Wipe -->
+                <div id="tab-quick" class="config-section active">
+                    <p style="font-size: 0.9rem; color: var(--text-muted); line-height: 1.4;">
+                        Instantly strip <strong>all</strong> metadata headers (EXIF, GPS, timestamps, camera profiles, software traces). The resulting file will be mathematically cleaned.
+                    </p>
+                </div>
+
+                <!-- Tab 2: Selective Clean -->
+                <div id="tab-selective" class="config-section">
+                    <div class="toggle-row">
+                        <div class="toggle-label">
+                            <span class="toggle-title">Strip GPS Location</span>
+                            <span class="toggle-desc">Wipes coordinates and elevation details</span>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" id="sel-gps" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="toggle-row">
+                        <div class="toggle-label">
+                            <span class="toggle-title">Strip Camera & Lens Info</span>
+                            <span class="toggle-desc">Wipes Camera Make, Model, Serials, Lens type</span>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" id="sel-camera" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="toggle-row">
+                        <div class="toggle-label">
+                            <span class="toggle-title">Strip Timestamps</span>
+                            <span class="toggle-desc">Wipes Creation, Digitized, and Modified times</span>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" id="sel-timestamps" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="toggle-row">
+                        <div class="toggle-label">
+                            <span class="toggle-title">Strip ICC Profile</span>
+                            <span class="toggle-desc">Removes color profile mapping (may alter color rendering slightly)</span>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" id="sel-icc">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Tab 3: Decoy Spoof -->
+                <div id="tab-spoof" class="config-section">
+                    <div class="form-group">
+                        <label>Camera Manufacturer</label>
+                        <input type="text" id="spoof-make" placeholder="e.g. Apple">
+                    </div>
+                    <div class="form-group">
+                        <label>Camera Model</label>
+                        <input type="text" id="spoof-model" placeholder="e.g. iPhone 15 Pro">
+                    </div>
+                    <div class="form-group">
+                        <label>Software Identifier</label>
+                        <input type="text" id="spoof-software" placeholder="e.g. Adobe Photoshop 27.0">
+                    </div>
+                    <div class="form-group">
+                        <label>Capture Timestamp</label>
+                        <input type="datetime-local" id="spoof-datetime">
+                    </div>
+                    <div class="form-group">
+                        <label>Decoy GPS Coordinates</label>
+                        <div class="gps-inline">
+                            <input type="text" id="spoof-lat" placeholder="Latitude">
+                            <input type="text" id="spoof-lng" placeholder="Longitude">
+                        </div>
+                        <span style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.2rem;">
+                            Type custom coordinates or click on the <strong>decoy map</strong> below to select coordinates.
+                        </span>
+                        <div id="map-spoof-container" style="display: none; margin-top: 0.5rem;">
+                            <div id="map-spoof" class="map-box"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <button class="action-btn" id="sanitize-btn" onclick="executeSanitization()">
+                    <i class="fa-solid fa-shield-halved"></i> Sanitize & Secure
+                </button>
+            </div>
+        </div>
+
+        <!-- RIGHT PANEL: Display Analysis & Output Reports -->
+        <div class="panel-container">
+            <!-- Initial Empty State -->
+            <div class="glass-panel" id="empty-panel" style="display: flex; flex-grow: 1; align-items: center; justify-content: center;">
+                <div class="empty-state">
+                    <i class="fa-solid fa-user-secret"></i>
+                    <h2>No Image Loaded</h2>
+                    <p>Upload a file to begin real-time forensic EXIF inspection.</p>
+                </div>
+            </div>
+
+            <!-- Analysis Dashboard -->
+            <div class="glass-panel" id="analysis-panel" style="display: none; flex-grow: 1;">
+                <div class="threat-header">
+                    <div class="panel-title" style="margin-bottom: 0; border: none; padding-bottom: 0;">
+                        <i class="fa-solid fa-radar"></i> Metadata Threat Analysis
+                    </div>
+                    <div class="threat-level-indicator safe" id="threat-indicator">
+                        <i class="fa-solid fa-triangle-exclamation"></i> <span id="threat-label">SAFE</span>
+                    </div>
+                </div>
+
+                <!-- GPS Map Render -->
+                <div id="map-view-container" style="display: none; margin-bottom: 1.5rem;">
+                    <span style="font-size: 0.85rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; display: block; margin-bottom: 0.4rem;">
+                        <i class="fa-solid fa-map-location-dot" style="color: var(--accent-secondary);"></i> Extracted Location Coordinates
+                    </span>
+                    <div id="map-view" class="map-box" style="height: 250px;"></div>
+                </div>
+
+                <!-- Metadata Inspector Tree -->
+                <div class="tree-search-bar">
+                    <input type="text" id="meta-search" placeholder="🔍 Filter tag names (e.g. Make, ISO, Date)..." oninput="filterTags(this.value)" style="width: 100%;">
+                </div>
+
+                <div class="metadata-groups" id="metadata-tree">
+                    <!-- Groups injected dynamically -->
+                </div>
+            </div>
+
+            <!-- Sanitized Result Comparison Panel -->
+            <div class="glass-panel" id="result-panel" style="display: none;">
+                <div class="panel-title">
+                    <i class="fa-solid fa-circle-check" style="color: var(--accent-success);"></i> File Secured
+                </div>
+
+                <div class="comparison-layout">
+                    <div class="compare-stats">
+                        <div class="stat-card">
+                            <label>Original Size</label>
+                            <div class="value" id="orig-size-val">0.0 MB</div>
+                        </div>
+                        <div class="stat-card saved">
+                            <label>Sanitized Size</label>
+                            <div class="value" id="clean-size-val">0.0 MB</div>
+                            <span id="saved-percent" style="font-size: 0.8rem; font-weight: 600;"></span>
+                        </div>
+                    </div>
+
+                    <div class="diff-list">
+                        <h4>Wiped / Modified Traces</h4>
+                        <div id="diff-items-container">
+                            <!-- Injected dynamically -->
+                        </div>
+                    </div>
+
+                    <button class="action-btn" style="background: linear-gradient(135deg, var(--accent-success) 0%, #1b8a56 100%); box-shadow: 0 0 15px rgba(44, 182, 125, 0.3);" id="download-btn">
+                        <i class="fa-solid fa-download"></i> Download Cleaned Image
+                    </button>
+                    
+                    <button class="action-btn" style="background: rgba(255,255,255,0.03); color: var(--text-main); border: 1px solid var(--border-color); box-shadow: none; margin-top: 0.5rem;" onclick="resetDashboard()">
+                        <i class="fa-solid fa-rotate-left"></i> Sanitize Another Image
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Toast Notification -->
+    <div class="toast" id="toast">
+        <i class="fa-solid fa-circle-info"></i>
+        <span id="toast-message">Message text</span>
+    </div>
+
+    <!-- Leaflet.js Mapping Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+
+    <script>
+        let currentFile = null;
+        let currentReport = null;
+        let activeTab = 'quick';
+        
+        let viewMap = null;
+        let viewMarker = null;
+        let spoofMap = null;
+        let spoofMarker = null;
+
+        const API_BASE = "/api";
+
+        // Drag and Drop Listeners
+        const dropzone = document.getElementById("dropzone");
+        const fileInput = document.getElementById("file-input");
+
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropzone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                dropzone.classList.add('highlight');
+            }, false);
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropzone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                dropzone.classList.remove('highlight');
+            }, false);
+        });
+
+        dropzone.addEventListener('drop', (e) => {
+            const dt = e.dataTransfer;
+            const files = dt.files;
+            if (files.length) {
+                handleFileSelect(files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length) {
+                handleFileSelect(e.target.files[0]);
+            }
+        });
+
+        function handleFileSelect(file) {
+            // Validate file type
+            const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/tiff'];
+            if (!allowedTypes.includes(file.type) && !file.name.match(/\.(jpg|jpeg|png|webp|tiff|tif)$/i)) {
+                showToast("Unsupported file type. Please upload a JPEG, PNG, WebP, or TIFF image.", "error");
+                return;
+            }
+
+            currentFile = file;
+
+            // Update uploader UI cards
+            document.getElementById("selected-file-name").innerText = file.name;
+            document.getElementById("selected-file-size").innerText = (file.size / (1024 * 1024)).toFixed(2) + " MB";
+            document.getElementById("file-card-container").style.display = "block";
+            
+            // Trigger Scan/Analyze
+            analyzeUploadedImage();
+        }
+
+        async function analyzeUploadedImage() {
+            dropzone.classList.add("analyzing");
+            showToast("Parsing image headers...", "info");
+
+            const formData = new FormData();
+            formData.append("file", currentFile);
+
+            try {
+                const response = await fetch(`${API_BASE}/analyze`, {
+                    method: "POST",
+                    body: formData
+                });
+
+                const report = await response.json();
+                if (response.status !== 200) {
+                    throw new Error(report.error || "Failed to analyze metadata");
+                }
+
+                currentReport = report;
+                
+                // Show panels
+                document.getElementById("empty-panel").style.display = "none";
+                document.getElementById("result-panel").style.display = "none";
+                document.getElementById("analysis-panel").style.display = "block";
+                document.getElementById("config-panel").style.display = "block";
+
+                updateThreatReportUI(report);
+                renderMetadataTree(report.metadata);
+                
+                // Set default dates/values for spoofing if present
+                if (report.metadata.timestamps["Date Taken"]) {
+                    // Try parsing date string "YYYY:MM:DD HH:MM:SS" into HTML standard "YYYY-MM-DDTHH:MM"
+                    try {
+                        const parts = report.metadata.timestamps["Date Taken"].split(" ");
+                        if (parts.length === 2) {
+                            const dateStr = parts[0].replace(/:/g, "-");
+                            const timeStr = parts[1].slice(0, 5); // HH:MM
+                            document.getElementById("spoof-datetime").value = `${dateStr}T${timeStr}`;
+                        }
+                    } catch (e) {}
+                }
+
+                // If GPS is present, display it
+                if (report.parsed_gps) {
+                    initViewMap(report.parsed_gps.lat, report.parsed_gps.lng);
+                } else {
+                    document.getElementById("map-view-container").style.display = "none";
+                }
+
+                // Trigger lazy setup for Spoof Map if decoy tab is active
+                if (activeTab === 'spoof') {
+                    initSpoofMap();
+                }
+
+                showToast("EXIF Scan Completed.", "success");
+            } catch (err) {
+                console.error(err);
+                showToast(err.message || "Failed to read image headers.", "error");
+                resetDashboard();
+            } finally {
+                dropzone.classList.remove("analyzing");
+            }
+        }
+
+        // Configuration Tabs switching
+        function switchTab(tabName) {
+            activeTab = tabName;
+            
+            // Buttons
+            document.querySelectorAll(".tab-btn").forEach(btn => btn.classList.remove("active"));
+            event.currentTarget.classList.add("active");
+
+            // Config panels
+            document.querySelectorAll(".config-section").forEach(sec => sec.classList.remove("active"));
+            document.getElementById(`tab-${tabName}`).classList.add("active");
+
+            if (tabName === 'spoof' && currentReport) {
+                // Initialize Spoof map on tab open (needs rendering container first)
+                setTimeout(initSpoofMap, 100);
+            }
+        }
+
+        function updateThreatReportUI(report) {
+            const ind = document.getElementById("threat-indicator");
+            const label = document.getElementById("threat-label");
+            const score = report.threat_metrics.score_val;
+
+            ind.className = "threat-level-indicator " + report.privacy_score;
+            
+            if (report.privacy_score === 'high') {
+                label.innerText = `CRITICAL LEAK (Score: ${score})`;
+            } else if (report.privacy_score === 'medium') {
+                label.innerText = `MEDIUM RISK (Score: ${score})`;
+            } else {
+                label.innerText = `SECURE (Score: ${score})`;
+            }
+        }
+
+        function renderMetadataTree(metadata) {
+            const container = document.getElementById("metadata-tree");
+            container.innerHTML = "";
+
+            const categories = [
+                { id: "image_properties", name: "File Parameters", icon: "fa-circle-info" },
+                { id: "camera_details", name: "Camera Equipment", icon: "fa-camera" },
+                { id: "timestamps", name: "Activity Timestamps", icon: "fa-calendar-days" },
+                { id: "gps_data", name: "GPS Geolocation", icon: "fa-map-location-dot" },
+                { id: "raw_exif", name: "Raw EXIF Headers", icon: "fa-code" }
+            ];
+
+            categories.forEach(cat => {
+                const data = metadata[cat.id];
+                if (!data || Object.keys(data).length === 0) return;
+
+                const catDiv = document.createElement("div");
+                catDiv.className = "meta-category open";
+                catDiv.id = `cat-${cat.id}`;
+
+                let rowsHtml = "";
+                for (const [key, val] of Object.entries(data)) {
+                    rowsHtml += `
+                        <div class="meta-row" data-tag-name="${key}">
+                            <div class="meta-key">${key}</div>
+                            <div class="meta-val">${val}</div>
+                        </div>
+                    `;
+                }
+
+                catDiv.innerHTML = `
+                    <div class="meta-category-header" onclick="toggleCategory('${cat.id}')">
+                        <span><i class="fa-solid ${cat.icon}"></i> ${cat.name} (${Object.keys(data).length})</span>
+                        <i class="fa-solid fa-chevron-down chevron"></i>
+                    </div>
+                    <div class="meta-category-content">
+                        ${rowsHtml}
+                    </div>
+                `;
+
+                container.appendChild(catDiv);
+            });
+        }
+
+        function toggleCategory(catId) {
+            const cat = document.getElementById(`cat-${catId}`);
+            if (cat) {
+                cat.classList.toggle("open");
+            }
+        }
+
+        function filterTags(query) {
+            const lowercaseQuery = query.toLowerCase();
+            const rows = document.querySelectorAll(".meta-row");
+            
+            rows.forEach(row => {
+                const key = row.getAttribute("data-tag-name").toLowerCase();
+                const val = row.querySelector(".meta-val").innerText.toLowerCase();
+                if (key.includes(lowercaseQuery) || val.includes(lowercaseQuery)) {
+                    row.style.display = "grid";
+                } else {
+                    row.style.display = "none";
+                }
+            });
+
+            // Adjust category visibility if all children are hidden
+            const categories = document.querySelectorAll(".meta-category");
+            categories.forEach(cat => {
+                const visibleRows = cat.querySelectorAll(".meta-row[style='display: grid;'], .meta-row:not([style])");
+                if (visibleRows.length === 0 && query !== "") {
+                    cat.style.display = "none";
+                } else {
+                    cat.style.display = "block";
+                }
+            });
+        }
+
+        function initViewMap(lat, lng) {
+            document.getElementById("map-view-container").style.display = "block";
+            
+            if (viewMap) {
+                viewMap.remove();
+            }
+            
+            viewMap = L.map('map-view').setView([lat, lng], 13);
+            
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; OpenStreetMap &copy; CARTO'
+            }).addTo(viewMap);
+            
+            viewMarker = L.marker([lat, lng]).addTo(viewMap)
+                .bindPopup('Extracted Coordinates')
+                .openPopup();
+        }
+
+        function initSpoofMap() {
+            document.getElementById("map-spoof-container").style.display = "block";
+            
+            if (spoofMap) {
+                spoofMap.invalidateSize();
+                return;
+            }
+            
+            const startLat = currentReport?.parsed_gps?.lat || 48.8584;
+            const startLng = currentReport?.parsed_gps?.lng || 2.2945;
+            
+            spoofMap = L.map('map-spoof').setView([startLat, startLng], 3);
+            
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; OpenStreetMap &copy; CARTO'
+            }).addTo(spoofMap);
+            
+            spoofMap.on('click', function(e) {
+                const lat = e.latlng.lat;
+                const lng = e.latlng.lng;
+                
+                document.getElementById("spoof-lat").value = lat.toFixed(6);
+                document.getElementById("spoof-lng").value = lng.toFixed(6);
+                
+                if (spoofMarker) {
+                    spoofMarker.setLatLng(e.latlng);
+                } else {
+                    spoofMarker = L.marker(e.latlng).addTo(spoofMap);
+                }
+            });
+        }
+
+        // Sanitization Request Execution
+        async function executeSanitization() {
+            if (!currentFile) return;
+
+            const sanitizeBtn = document.getElementById("sanitize-btn");
+            sanitizeBtn.disabled = true;
+            sanitizeBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Processing Secure Write...`;
+
+            const formData = new FormData();
+            formData.append("file", currentFile);
+            formData.append("mode", activeTab);
+
+            const settings = {};
+
+            if (activeTab === 'selective') {
+                settings.strip_location = document.getElementById("sel-gps").checked;
+                settings.strip_camera = document.getElementById("sel-camera").checked;
+                settings.strip_timestamps = document.getElementById("sel-timestamps").checked;
+                settings.strip_icc = document.getElementById("sel-icc").checked;
+            } else if (activeTab === 'spoof') {
+                settings.make = document.getElementById("spoof-make").value.trim();
+                settings.model = document.getElementById("spoof-model").value.trim();
+                settings.software = document.getElementById("spoof-software").value.trim();
+                
+                const rawDate = document.getElementById("spoof-datetime").value;
+                if (rawDate) {
+                    const parts = rawDate.split("T");
+                    const datePart = parts[0].replace(/-/g, ":");
+                    const timePart = parts[1] + ":00";
+                    settings.datetime = `${datePart} ${timePart}`;
+                }
+                
+                const lat = document.getElementById("spoof-lat").value.trim();
+                const lng = document.getElementById("spoof-lng").value.trim();
+                if (lat && lng) {
+                    settings.gps = {
+                        lat: parseFloat(lat),
+                        lng: parseFloat(lng),
+                        alt: 0.0
+                    };
+                }
+            }
+
+            formData.append("settings", JSON.stringify(settings));
+
+            try {
+                const response = await fetch(`${API_BASE}/sanitize`, {
+                    method: "POST",
+                    body: formData
+                });
+
+                if (response.status !== 200) {
+                    const errReport = await response.json();
+                    throw new Error(errReport.error || "Sanitization server failed");
+                }
+
+                const blob = await response.blob();
+                
+                // Configure Download Button
+                const downloadUrl = URL.createObjectURL(blob);
+                const dlBtn = document.getElementById("download-btn");
+                dlBtn.onclick = () => {
+                    const a = document.createElement("a");
+                    a.href = downloadUrl;
+                    
+                    const nameParts = currentFile.name.split(".");
+                    const ext = nameParts.pop();
+                    const base = nameParts.join(".");
+                    a.download = `${base}_secured.${ext}`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    showToast("Secured file downloaded successfully.", "success");
+                };
+
+                // Show Results Comparison Screen
+                document.getElementById("analysis-panel").style.display = "none";
+                document.getElementById("config-panel").style.display = "none";
+                document.getElementById("result-panel").style.display = "block";
+
+                // Update Diff comparison information
+                document.getElementById("orig-size-val").innerText = (currentFile.size / (1024 * 1024)).toFixed(2) + " MB";
+                document.getElementById("clean-size-val").innerText = (blob.size / (1024 * 1024)).toFixed(2) + " MB";
+                
+                const pctSaved = ((currentFile.size - blob.size) / currentFile.size * 100).toFixed(1);
+                const percentSpan = document.getElementById("saved-percent");
+                if (pctSaved > 0) {
+                    percentSpan.innerText = `-${pctSaved}% Size Reduction`;
+                    percentSpan.style.color = "var(--accent-success)";
+                } else {
+                    percentSpan.innerText = `Size Unchanged`;
+                    percentSpan.style.color = "var(--text-muted)";
+                }
+
+                buildDiffReport(settings);
+                showToast("Image sanitized and secured.", "success");
+
+            } catch (err) {
+                console.error(err);
+                showToast(err.message || "Failed to secure image headers.", "error");
+            } finally {
+                sanitizeBtn.disabled = false;
+                sanitizeBtn.innerHTML = `<i class="fa-solid fa-shield-halved"></i> Sanitize & Secure`;
+            }
+        }
+
+        function buildDiffReport(settings) {
+            const container = document.getElementById("diff-items-container");
+            container.innerHTML = "";
+
+            if (activeTab === 'quick') {
+                container.innerHTML = `
+                    <div class="diff-item">
+                        <span class="diff-tag">EXIF / GPS Headers</span>
+                        <span class="diff-status"><i class="fa-solid fa-trash-can"></i> Wiped</span>
+                    </div>
+                    <div class="diff-item">
+                        <span class="diff-tag">ICC Color Profile</span>
+                        <span class="diff-status"><i class="fa-solid fa-trash-can"></i> Wiped</span>
+                    </div>
+                    <div class="diff-item">
+                        <span class="diff-tag">Active Serial Numbers</span>
+                        <span class="diff-status"><i class="fa-solid fa-trash-can"></i> Wiped</span>
+                    </div>
+                `;
+            } else if (activeTab === 'selective') {
+                let itemsHtml = "";
+                if (settings.strip_location) {
+                    itemsHtml += `
+                        <div class="diff-item">
+                            <span class="diff-tag">GPS Geolocation</span>
+                            <span class="diff-status"><i class="fa-solid fa-trash-can"></i> Wiped</span>
+                        </div>
+                    `;
+                }
+                if (settings.strip_camera) {
+                    itemsHtml += `
+                        <div class="diff-item">
+                            <span class="diff-tag">Camera Hardware</span>
+                            <span class="diff-status"><i class="fa-solid fa-trash-can"></i> Wiped</span>
+                        </div>
+                    `;
+                }
+                if (settings.strip_timestamps) {
+                    itemsHtml += `
+                        <div class="diff-item">
+                            <span class="diff-tag">Activity Dates & Times</span>
+                            <span class="diff-status"><i class="fa-solid fa-trash-can"></i> Wiped</span>
+                        </div>
+                    `;
+                }
+                if (settings.strip_icc) {
+                    itemsHtml += `
+                        <div class="diff-item">
+                            <span class="diff-tag">ICC Profile Chunk</span>
+                            <span class="diff-status"><i class="fa-solid fa-trash-can"></i> Wiped</span>
+                        </div>
+                    `;
+                }
+                if (!itemsHtml) {
+                    itemsHtml = `<p style="font-size:0.8rem; color:var(--text-muted);">No tags selected for removal.</p>`;
+                }
+                container.innerHTML = itemsHtml;
+            } else if (activeTab === 'spoof') {
+                let itemsHtml = "";
+                if (settings.make || settings.model) {
+                    itemsHtml += `
+                        <div class="diff-item">
+                            <span class="diff-tag">Camera Details</span>
+                            <span class="diff-status changed"><i class="fa-solid fa-ghost"></i> Spoofed (${settings.make || ""} ${settings.model || ""})</span>
+                        </div>
+                    `;
+                }
+                if (settings.software) {
+                    itemsHtml += `
+                        <div class="diff-item">
+                            <span class="diff-tag">Software Signature</span>
+                            <span class="diff-status changed"><i class="fa-solid fa-ghost"></i> Spoofed (${settings.software})</span>
+                        </div>
+                    `;
+                }
+                if (settings.datetime) {
+                    itemsHtml += `
+                        <div class="diff-item">
+                            <span class="diff-tag">Capture Timestamp</span>
+                            <span class="diff-status changed"><i class="fa-solid fa-ghost"></i> Spoofed (${settings.datetime})</span>
+                        </div>
+                    `;
+                }
+                if (settings.gps) {
+                    itemsHtml += `
+                        <div class="diff-item">
+                            <span class="diff-tag">GPS Geolocation</span>
+                            <span class="diff-status changed"><i class="fa-solid fa-ghost"></i> Spoofed (${settings.gps.lat.toFixed(4)}, ${settings.gps.lng.toFixed(4)})</span>
+                        </div>
+                    `;
+                }
+                if (!itemsHtml) {
+                    itemsHtml = `<p style="font-size:0.8rem; color:var(--text-muted);">No decoy coordinates or details injected.</p>`;
+                }
+                container.innerHTML = itemsHtml;
+            }
+        }
+
+        function resetDashboard() {
+            currentFile = null;
+            currentReport = null;
+            
+            document.getElementById("file-input").value = "";
+            document.getElementById("file-card-container").style.display = "none";
+            document.getElementById("analysis-panel").style.display = "none";
+            document.getElementById("config-panel").style.display = "none";
+            document.getElementById("result-panel").style.display = "none";
+            document.getElementById("empty-panel").style.display = "flex";
+
+            if (viewMap) {
+                viewMap.remove();
+                viewMap = null;
+            }
+            if (spoofMap) {
+                spoofMap.remove();
+                spoofMap = null;
+                spoofMarker = null;
+            }
+        }
+
+        // Toast Messages Helper
+        function showToast(message, type = "info") {
+            const toast = document.getElementById("toast");
+            const toastMessage = document.getElementById("toast-message");
+            
+            const icon = toast.querySelector("i");
+            if (type === "success") {
+                toast.className = "toast success show";
+                icon.className = "fa-solid fa-circle-check";
+            } else if (type === "error") {
+                toast.className = "toast error show";
+                icon.className = "fa-solid fa-triangle-exclamation";
+            } else {
+                toast.className = "toast show";
+                icon.className = "fa-solid fa-circle-info";
+            }
+
+            toastMessage.innerText = message;
+
+            setTimeout(() => {
+                toast.classList.remove("show");
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
